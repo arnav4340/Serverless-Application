@@ -1,8 +1,6 @@
 import boto3
 from botocore.exceptions import ClientError
 
-AWS_ACCESS_KEY = 'AKIAQCQRSD7SFDTNYRGV'
-AWS_SECRET_KEY = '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'
 REGION = 'ap-south-1'
 BUCKET_NAME = 'my-frontend-uploads-unique'
 

@@ -4,7 +4,7 @@ import json
 api_client = boto3.client("apigateway", region_name="ap-south-1")
 lambda_client = boto3.client("lambda", region_name="ap-south-1")
 
-ACCOUNT_ID = "005405548516"   # your AWS account ID
+   # your AWS account ID
 LAMBDA_NAME = "PresignLambda"
 
 # 1. Create REST API

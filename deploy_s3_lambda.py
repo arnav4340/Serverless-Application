@@ -31,16 +31,8 @@ waiter = lambda_client.get_waiter("function_active")
 waiter.wait(FunctionName="S3ProcessLambda")
 print("Lambda is Active ✅")
 
-# 3. Update environment variables
-lambda_client.update_function_configuration(
-    FunctionName="S3ProcessLambda",
-    Environment={
-        "Variables": {
-            "TABLE_NAME": "fileuploadtables",
-            "TOPIC_ARN": "arn:aws:sns:ap-south-1:005405548516:FileUploadTopic"
-        }
-    }
-)
+
+
 print("Environment variables set ✅")
 
 print("Lambda deployment done 🎉")

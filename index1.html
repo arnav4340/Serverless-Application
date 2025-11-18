@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>S3 File Upload</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Poppins", sans-serif;
+      background: linear-gradient(-45deg, #ff6a00, #ee0979, #6a11cb, #2575fc);
+      background-size: 400% 400%;
+      animation: gradientBG 12s ease infinite;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      color: #fff;
+    }
+
+    @keyframes gradientBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .container {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(15px);
+      border-radius: 20px;
+      padding: 40px;
+      text-align: center;
+      width: 400px;
+      box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.3);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .container:hover {
+      transform: translateY(-5px);
+      box-shadow: 0px 15px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    h2 {
+      font-size: 28px;
+      margin-bottom: 25px;
+      text-shadow: 0px 2px 5px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Custom File Input */
+    .file-input {
+      position: relative;
+      display: inline-block;
+      width: 100%;
+      margin: 15px 0;
+    }
+
+    .file-input input[type="file"] {
+      position: absolute;
+      left: 0;
+      top: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .file-input-label {
+      display: block;
+      padding: 12px;
+      border: 2px dashed #fff;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #eee;
+      font-weight: 500;
+      transition: all 0.3s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-input-label:hover {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+    }
+
+    button {
+      margin-top: 20px;
+      background: linear-gradient(45deg, #00c6ff, #0072ff);
+      border: none;
+      padding: 14px 25px;
+      border-radius: 30px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #fff;
+      cursor: pointer;
+      transition: 0.3s;
+      box-shadow: 0px 5px 15px rgba(0, 114, 255, 0.4);
+    }
+
+    button:hover {
+      transform: scale(1.08);
+      box-shadow: 0px 8px 20px rgba(0, 114, 255, 0.6);
+    }
+
+    #status {
+      margin-top: 20px;
+      font-size: 15px;
+      font-weight: 600;
+      min-height: 25px;
+      transition: color 0.3s ease;
+    }
+
+    #status.success { color: #00ff88; }
+    #status.error { color: #ff4d4d; }
+    #status.loading { color: #ffdd57; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>🚀 Upload to S3</h2>
+
+    <div class="file-input">
+      <label for="fileInput" id="fileLabel" class="file-input-label">📂 Choose a file...</label>
+      <input type="file" id="fileInput" />
+    </div>
+
+    <button id="uploadBtn">⬆️ Upload</button>
+    <p id="status"></p>
+  </div>
+
+  <script>
+    const API_URL = "https://8db6k2mdq5.execute-api.ap-south-1.amazonaws.com/dev/upload";
+    const fileInput = document.getElementById("fileInput");
+    const fileLabel = document.getElementById("fileLabel");
+
+    // Update label when file selected
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length > 0) {
+        fileLabel.textContent = "📄 " + fileInput.files[0].name;
+      } else {
+        fileLabel.textContent = "📂 Choose a file...";
+      }
+    });
+
+    async function uploadFile() {
+      const status = document.getElementById("status");
+
+      if (!fileInput.files.length) {
+        status.textContent = "❌ Please choose a file first.";
+        status.className = "error";
+        return;
+      }
+
+      const file = fileInput.files[0];
+      status.textContent = "⏳ Getting presigned URL...";
+      status.className = "loading";
+
+      try {
+        const presignRes = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: file.name })
+        });
+
+        if (!presignRes.ok) throw new Error(`API Gateway error: ${presignRes.status}`);
+
+        const data = await presignRes.json();
+        if (!data.upload_url) throw new Error("upload_url missing in Lambda response");
+
+        status.textContent = "⏳ Uploading file to S3...";
+        status.className = "loading";
+
+        const uploadRes = await fetch(data.upload_url, {
+          method: "PUT",
+          body: file,
+          headers: { "Content-Type": file.type }
+        });
+
+        if (uploadRes.ok) {
+          status.textContent = "✅ File uploaded successfully!";
+          status.className = "success";
+        } else {
+          const errText = await uploadRes.text();
+          throw new Error("S3 upload failed: " + errText);
+        }
+
+      } catch (err) {
+        console.error(err);
+        status.textContent = "❌ Upload failed: " + err.message;
+        status.className = "error";
+      }
+    }
+
+    document.getElementById("uploadBtn").addEventListener("click", uploadFile);
+  </script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>S3 File Upload</title>
+</head>
+<body>
+  <h2>Upload to S3</h2>
+  <input type="file" id="fileInput" />
+  <button id="uploadBtn">Upload</button>
+  <p id="status"></p>
+
+  <script>
+    const API_URL = "https://8db6k2mdq5.execute-api.ap-south-1.amazonaws.com/dev/upload";
+
+    async function uploadFile() {
+      const fileInput = document.getElementById("fileInput");
+      const status = document.getElementById("status");
+
+      if (!fileInput.files.length) {
+        status.textContent = "❌ Please choose a file first.";
+        return;
+      }
+
+      const file = fileInput.files[0];
+      status.textContent = "⏳ Getting presigned URL...";
+
+      try {
+        // 1️⃣ Get presigned URL from Lambda
+        const presignRes = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: file.name })
+        });
+
+        if (!presignRes.ok) {
+          throw new Error(`API Gateway error: ${presignRes.status}`);
+        }
+
+        const data = await presignRes.json();
+        console.log("Presigned URL response:", data);
+
+        if (!data.upload_url) {
+          throw new Error("upload_url missing in Lambda response");
+        }
+
+        status.textContent = "⏳ Uploading file to S3...";
+
+        // 2️⃣ Upload file to S3 using the presigned URL
+        const uploadRes = await fetch(data.upload_url, {
+          method: "PUT",
+          body: file,
+          headers: {
+            "Content-Type": file.type
+          }
+        });
+
+        if (uploadRes.ok) {
+          status.textContent = "✅ File uploaded successfully!";
+        } else {
+          const errText = await uploadRes.text();
+          throw new Error("S3 upload failed: " + errText);
+        }
+
+      } catch (err) {
+        console.error(err);
+        status.textContent = "❌ Upload failed: " + err.message;
+      }
+    }
+
+    document.getElementById("uploadBtn").addEventListener("click", uploadFile);
+  </script>
+</body>
+</html>
